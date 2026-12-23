@@ -1,0 +1,42 @@
+name: Update EPG Mirror
+
+on:
+  schedule:
+    # 1x sehari 19:10 UTC = 02:10 WIB. Open-EPG menganjurkan file diambil
+    # sekali sehari (sekitar 20:00 CET), isinya jadwal sampai 2 hari.
+    # GitHub bisa menunda jadwal beberapa menit, itu normal.
+    - cron: '10 19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test builder
+        run: npm test
+      - name: Mirror Open-EPG guides
+        run: node scripts/build.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
